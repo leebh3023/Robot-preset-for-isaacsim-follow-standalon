@@ -6,20 +6,49 @@ from isaacsim.core.api import World
 from tasks.follow_target import FollowTarget
 import numpy as np
 from ik_solver import KinematicsSolver
+from robots_preset import ROBOT_PRESETS
 import carb
 
+#-- 여기에서 로봇을 선택하세요 --
+# 사용 가능한 프리셋: "franka", "ur10_2f85", "denso_rg6" (robots_preset.py 참고)
+CHOSEN_ROBOT = "denso_rg6"
+#-------------------------
+
 my_world = World(stage_units_in_meters=1.0)
-#Initialize the Follow Target task with a target location for the cube to be followed by the end effector
-my_task = FollowTarget(name="franka_follow_target", target_position=np.array([0.5, 0, 0.5]))
+
+
+
+task_name = f"{CHOSEN_ROBOT}_follow_target"
+robot_prim_path = f"/World/{CHOSEN_ROBOT}"
+
+my_task = FollowTarget(
+    name=task_name,
+    robot_preset_key=CHOSEN_ROBOT,
+    robot_name=CHOSEN_ROBOT,
+    robot_prim_path=robot_prim_path,
+    target_position=np.array([0.5, 0, 0.5])
+)
 my_world.add_task(my_task)
 my_world.reset()
-task_params = my_world.get_task("franka_follow_target").get_params()
+
+
+task_params = my_world.get_task(task_name).get_params()
 target_name = task_params["target_name"]["value"]
-denso_name = task_params["robot_name"]["value"]
-my_denso = my_world.scene.get_object(denso_name)
+robot_name = task_params["robot_name"]["value"] 
+my_robot = my_world.scene.get_object(robot_name)
+
+# Get the preset for the chosen robot
+robot_preset = ROBOT_PRESETS[CHOSEN_ROBOT]
+
 #initialize the controller
-my_controller = KinematicsSolver(my_denso)
-articulation_controller = my_denso.get_articulation_controller()
+my_controller = KinematicsSolver(
+    robot_articulation=my_robot,
+    urdf_path=robot_preset["urdf_path"],
+    robot_description_path=robot_preset["robot_description_path"],
+    end_effector_frame_name=robot_preset["ik_end_effector_frame_name"]
+)
+articulation_controller = my_robot.get_articulation_controller()
+
 while simulation_app.is_running():
     my_world.step(render=True)
     if my_world.is_playing():
